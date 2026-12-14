@@ -19,7 +19,7 @@ A Slack bot (Socket Mode) that answers questions about Northeastern Electric Rac
 - `npm run typecheck`: the only automated check. Run it after every change.
 - `node --env-file=.env mcp/status.ts`: checks each MCP server's connection without calling the model, so it's free. FinishLine only connects on behalf of a Slack user, so it checks as `DEFAULT_CLI_SLACK_USER_ID`; set `SLACK_USER_ID` to check as someone else.
 - `npm run ask -- "question"`: one real answer, without Slack. It costs money, so for quick checks use `CLAUDE_MODEL=claude-haiku-5-5`. Leave out MCP servers you don't need by blanking their env vars, e.g. `ATLASSIAN_API_TOKEN= PENELOPE_MCP_URL=`.
-- `npm start`: runs the bot.
+- `npm start` runs the bot locally; `docker compose up -d --build` runs it in Docker (see "Run" in the README). In Docker, run the other commands with `docker compose run --rm athena node <file>`.
 
 Node runs the `.ts` files directly (type stripping), so:
 

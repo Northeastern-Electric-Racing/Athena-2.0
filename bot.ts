@@ -20,6 +20,8 @@ const app = new App({
   socketMode: true,
 });
 
+const ANSWER_FAILED_REPLY = ":warning: Sorry, something went wrong and I couldn't answer that. Try again in a bit.";
+
 const threadsFollowedWithoutMention = new Set<string>();
 const latestJobByThread = new Map<string, Promise<void>>();
 
@@ -70,18 +72,28 @@ function answer(client: SlackClient, bot: BotIdentity, message: IncomingMessage)
 
   void setEyesReaction(client, "add", channel, ts);
 
-  runAfterPreviousJobInThread(threadKey, async () => {
-    let reply: string;
-    try {
-      const prompt = await buildThreadPrompt({ client, channel, threadTs, upToTs: ts, bot });
-      reply = await askClaude(prompt, `${threadKey} ${author}`, { slackUserId: author });
-    } catch (err) {
-      console.error(err);
-      reply = `:warning: Something went wrong: ${(err as Error).message}`;
-    }
+  const logLabel = `${threadKey} ${author}`;
 
+  runAfterPreviousJobInThread(threadKey, async () => {
     try {
+      // Until the thread is confirmed to exist, failures are only logged: Slack posts a reply to a
+      // missing thread as a new message in the channel.
+      const prompt = await buildThreadPrompt({ client, channel, threadTs, upToTs: ts, bot });
+      if (prompt === undefined) {
+        console.warn(`[${logLabel}] thread not found for ${ts}, not replying`);
+        return;
+      }
+
+      let reply: string;
+      try {
+        reply = await askClaude(prompt, logLabel, { slackUserId: author });
+      } catch (err) {
+        console.error(`[${logLabel}] answering ${ts} failed:`, err);
+        reply = ANSWER_FAILED_REPLY;
+      }
       await client.chat.postMessage({ channel, thread_ts: threadTs, text: reply });
+    } catch (err) {
+      console.error(`[${logLabel}] couldn't reply to ${ts}:`, err);
     } finally {
       await setEyesReaction(client, "remove", channel, ts);
     }

@@ -35,14 +35,23 @@ async function displayNameOf(client: SlackClient, userId: string): Promise<strin
   return name;
 }
 
-async function fetchWholeThread(client: SlackClient, channel: string, threadTs: string): Promise<SlackMessage[]> {
+function isThreadNotFound(err: unknown) {
+  return (err as { data?: { error?: string } }).data?.error === "thread_not_found";
+}
+
+async function fetchWholeThread(client: SlackClient, channel: string, threadTs: string): Promise<SlackMessage[] | undefined> {
   const messages: SlackMessage[] = [];
   let cursor: string | undefined;
-  do {
-    const page = await client.conversations.replies({ channel, ts: threadTs, cursor, limit: 200 });
-    messages.push(...((page.messages ?? []) as SlackMessage[]));
-    cursor = page.response_metadata?.next_cursor || undefined;
-  } while (cursor);
+  try {
+    do {
+      const page = await client.conversations.replies({ channel, ts: threadTs, cursor, limit: 200 });
+      messages.push(...((page.messages ?? []) as SlackMessage[]));
+      cursor = page.response_metadata?.next_cursor || undefined;
+    } while (cursor);
+  } catch (err) {
+    if (isThreadNotFound(err)) return undefined;
+    throw err;
+  }
   return messages;
 }
 
@@ -66,7 +75,7 @@ export async function buildThreadPrompt(options: {
   threadTs: string;
   upToTs: string;
   bot: BotIdentity;
-}): Promise<string> {
+}): Promise<string | undefined> {
   const { client, channel, threadTs, upToTs, bot } = options;
 
   const isFromBot = (message: SlackMessage) =>
@@ -94,6 +103,7 @@ export async function buildThreadPrompt(options: {
   };
 
   const thread = await fetchWholeThread(client, channel, threadTs);
+  if (!thread) return undefined;
   const relevant = thread.filter((message) => isAtOrBefore(message, upToTs) && hasContent(message));
   const { kept, omittedCount } = keepFirstAndMostRecent(relevant, MAX_MESSAGES_IN_PROMPT);
 

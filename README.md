@@ -178,10 +178,23 @@ settings:
 
 ```sh
 cp .env.example .env   # then fill in the tokens
-npm start
+docker compose up -d --build
 ```
 
 Then DM the bot, or invite it to a channel (`/invite @athena`) and @mention it.
+
+- **Logs:** `docker compose logs -f`
+- **Updating:** after a `git pull`, run `docker compose up -d --build`. Edits to `agent/.claude/CLAUDE.md` don't need a rebuild.
+- **Connection check:** `docker compose run --rm athena node mcp/status.ts`
+- **One answer, without Slack:** `docker compose run --rm -e SLACK_USER_ID=U0123456789 athena node ask.ts "question"`
+- **Without Docker:** `npm install && npm start` (Node 22.18 or later).
+
+Notes on the Docker setup:
+
+- **Credentials:** `.env` is passed to the container (`env_file`); it isn't copied into the image. The container can't use the Claude Code login on your machine, so `.env` needs `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
+- **Memory:** `agent/` is mounted from this folder. The agent's memory (`agent/MEMORY.md`, `agent/notes/`) is written straight into your checkout and survives rebuilds, and the instructions are read from your checkout.
+- **Linux file permissions:** the container runs as the `node` user (uid 1000). On a Linux host, `agent/` must be writable by that uid: `sudo chown -R 1000:1000 agent`.
+- **Run it once:** Slack splits Socket Mode events across every running copy of the bot, so stop `npm start` anywhere else before running the container.
 
 ## When it responds
 
@@ -192,3 +205,8 @@ Then DM the bot, or invite it to a channel (`/invite @athena`) and @mention it.
 | Direct message | Answers every message |
 
 Every time it answers, the bot reads the whole thread up to that message (the first message plus the latest 49, at most) and gives it to a fresh agent run, so it has the full discussion even when you @mention it partway through someone else's thread. The list of threads it follows without a mention is kept in memory, so it's forgotten on restart.
+
+When something goes wrong, the bot only posts in the thread itself:
+
+- **The answer fails** (Claude errors, a missing credential): the bot replies in the thread with a short apology. The details go only to the logs.
+- **The thread can't be read** (deleted, not visible to the bot, any Slack error): nothing is posted, because Slack would post a reply to a missing thread as a new message in the channel. The details go only to the logs.

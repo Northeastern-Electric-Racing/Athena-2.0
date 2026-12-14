@@ -1,0 +1,8 @@
+services:
+  athena:
+    build: .
+    env_file: .env
+    volumes:
+      - ./agent:/app/agent
+    init: true
+    restart: unless-stopped
