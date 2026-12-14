@@ -1,0 +1,23 @@
+{
+  "name": "athena-2.0",
+  "version": "1.0.0",
+  "description": "Athena: NER's Slack assistant, built on the Claude Agent SDK with MCP tools for FinishLine, Confluence, Penelope and GitHub",
+  "scripts": {
+    "start": "node --env-file=.env bot.ts",
+    "typecheck": "tsc --noEmit",
+    "ask": "node --env-file-if-exists=.env ask.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.330",
+    "@slack/bolt": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  }
+}
